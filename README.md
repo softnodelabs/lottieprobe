@@ -1,48 +1,70 @@
 # LottieProbe
 
-LottieProbe is a local-first Flutter desktop viewer for Lottie JSON (`.json`) and dotLottie (`.lottie`) animations. It uses the pure-Dart `lottie` renderer, so playback does not depend on a WebView, WebAssembly, a CDN, or runtime network access.
+LottieProbe is a local-first desktop viewer for [Lottie](https://airbnb.io/lottie/) animations. Open Lottie JSON (`.json`) and dotLottie (`.lottie`) files, inspect them offline, and control playback without a WebView, WebAssembly, a CDN, or runtime network access.
+
+Built with Flutter for macOS, Windows, and Linux.
+
+> [!NOTE]
+> LottieProbe is currently distributed as source. Prebuilt public downloads are not available yet, but you can run the app or create a local release package using the instructions below.
 
 ## Features
 
-- Native file picker and desktop drag-and-drop.
-- dotLottie v1 and v2 manifest support.
-- Automatic selection of the declared default animation, with first-animation fallback when no default is declared.
-- Packaged image support.
-- Play once, continuous loop, and stop/reset controls.
-- The last valid animation remains visible when a later file fails.
-- Case-insensitive extensions and a 100 MiB file limit.
-- macOS security-scoped access for files dragged into the sandboxed release app.
+- Open animations with the native file picker or desktop drag-and-drop.
+- Read Lottie JSON and dotLottie v1/v2 packages.
+- Select the declared default dotLottie animation, with a first-animation fallback.
+- Render packaged images with the pure-Dart `lottie` renderer.
+- Play once, loop continuously, or stop and reset playback.
+- Keep the last valid animation visible if a later file cannot be loaded.
+- Accept case-insensitive file extensions up to 100 MiB.
+- Access dragged files correctly from the sandboxed macOS release app.
 
-When multiple files are dropped, only the first file is opened.
+When multiple files are dropped together, LottieProbe opens the first file only.
 
 ## Requirements
 
-- Flutter stable with desktop support enabled.
-- Xcode for macOS builds.
-- Visual Studio with Desktop development with C++ for Windows builds.
-- The Flutter Linux desktop toolchain for Linux builds.
+Install the [Flutter stable SDK](https://docs.flutter.dev/get-started/install) and enable desktop support. You will also need the native toolchain for your platform:
 
-## Development
+| Platform | Toolchain |
+| --- | --- |
+| macOS | Xcode |
+| Windows | Visual Studio with **Desktop development with C++** |
+| Linux | The [Flutter Linux desktop dependencies](https://docs.flutter.dev/platform-integration/linux/building) |
+
+## Quick start
+
+Clone the repository, then install dependencies and verify the project:
 
 ```sh
 flutter pub get
 flutter analyze
 flutter test
+```
+
+Run LottieProbe on your current platform:
+
+```sh
 flutter run -d macos
 ```
 
-Use `-d windows` or `-d linux` on the corresponding host.
+Replace `macos` with `windows` or `linux` on the corresponding host.
+
+## Using LottieProbe
+
+1. Launch the app.
+2. Choose a `.json` or `.lottie` file with the file picker, or drag it onto the window.
+3. Use the playback controls to play once, loop, or stop and reset the animation.
+
+Files stay on your machine. Animation loading and playback do not require network access.
 
 ## Local release packages
 
-Package each desktop target on its native host. With no target argument, the
-shared Dart command selects the current operating system:
+Release packages must be created on their target operating system; cross-compilation is not supported. The shared Dart command detects the current host:
 
 ```sh
 dart run tool/package.dart
 ```
 
-The native wrappers are:
+You can also use the native wrapper for your platform:
 
 ```sh
 scripts/package_macos.sh
@@ -53,43 +75,43 @@ scripts/package_linux.sh
 .\scripts\package_windows.ps1
 ```
 
-The commands build release binaries and write only to their platform directory:
+Packages are written beneath `dist/` and are never uploaded automatically:
 
-- macOS: `dist/macos/LottieProbe.app` and
-  `dist/macos/LottieProbe-<version>-macos.dmg`
-- Windows: `dist/windows/LottieProbe-<version>-windows.msix`
-- Linux: `dist/linux/LottieProbe-<version>-linux-<x64|arm64>.tar.gz`
+| Platform | Output |
+| --- | --- |
+| macOS | `dist/macos/LottieProbe.app` and `dist/macos/LottieProbe-<version>-macos.dmg` |
+| Windows | `dist/windows/LottieProbe-<version>-windows.msix` |
+| Linux | `dist/linux/LottieProbe-<version>-linux-<x64\|arm64>.tar.gz` |
 
-Packaging is local only; the scripts do not upload or publish files remotely.
-There is no cross-compilation, so each wrapper rejects a different host OS.
+### Distribution notes
 
-The macOS application and DMG are unsigned and unnotarized, so Gatekeeper may
-warn when they are opened on another Mac. Signing and notarization require an
-Apple Developer identity and are outside this local workflow.
-
-The Windows MSIX is signed with the `msix` package's bundled development
-certificate. Packaging does not install that certificate into the build
-machine's trust store. A test machine must explicitly trust the certificate to
-install the package; public distribution requires a separately provisioned,
-trusted production certificate.
-
-The Linux archive contains the complete relocatable bundle under a single
-`LottieProbe/` directory. Extract the archive without separating its contents,
-then launch `./LottieProbe/lottieprobe`. No Snap, DEB, RPM, AppImage, or Flatpak
-package is generated.
+- **macOS:** The app and DMG are unsigned and unnotarized. Gatekeeper may warn when they are opened on another Mac. Public distribution requires an Apple Developer identity, signing, and notarization.
+- **Windows:** The MSIX uses the `msix` package's bundled development certificate. A test machine must explicitly trust it; public distribution requires a separately provisioned trusted certificate.
+- **Linux:** The archive contains a complete relocatable bundle under `LottieProbe/`. Keep its contents together and launch `./LottieProbe/lottieprobe`. The packaging workflow does not produce Snap, DEB, RPM, AppImage, or Flatpak packages.
 
 ## Architecture
 
-The application uses a feature-first UI/data split:
+LottieProbe uses a feature-first UI/data split:
 
 - Riverpod providers inject the file service and animation repository.
-- `ViewerController` owns immutable application state, load races, errors, and playback commands.
+- `ViewerController` owns immutable app state, load races, errors, and playback commands.
 - `AnimationRepository` validates and decodes JSON and dotLottie v1/v2 packages.
-- `AnimationCanvas` alone owns Flutter's lifecycle-bound `AnimationController`.
-- Small presentation widgets contain no file or archive logic.
+- `AnimationCanvas` owns Flutter's lifecycle-bound `AnimationController`.
+- Presentation widgets contain no file or archive logic.
 
-Riverpod is used without code generation to keep dependency injection and tests explicit without adding generated model/provider files.
+Riverpod is used without code generation, keeping dependency injection and tests explicit without adding generated provider or model files.
 
-## Previous implementation
+## Contributing
 
-The prior Tauri/React application is preserved untouched in `legacy/` for reference. It is not part of the Flutter build.
+Issues and pull requests are welcome. Before opening a pull request, run:
+
+```sh
+flutter analyze
+flutter test
+```
+
+Desktop behavior and release packaging should be verified on the affected native platform.
+
+## License
+
+LottieProbe is available under the [MIT License](LICENSE).

@@ -35,6 +35,9 @@ migrate_working_dir/
 /dist/
 /build/release_package/
 
+# Local AI workflow artifacts
+/docs/superpowers/
+
 # Symbolication related
 app.*.symbols
 
